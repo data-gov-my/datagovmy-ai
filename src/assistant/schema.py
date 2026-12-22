@@ -1,8 +1,10 @@
 from enum import StrEnum
-from pydantic import BaseModel, constr, Field, ConfigDict
+from pydantic import BaseModel, constr, Field, ConfigDict, field_validator
 from typing_extensions import List, TypedDict
 from typing import Literal, Optional, Dict
 from langchain_core.documents import Document
+
+from utils.dataset_links import check_dataset_link
 
 
 class Role(StrEnum):
@@ -114,6 +116,14 @@ class OutputState(TypedDict):
 
 class GenerateMetaRequest(BaseModel):
     input_data: dict
+
+    @field_validator("input_data")
+    @classmethod
+    def check_links(cls, value: dict) -> dict:
+        for key in ("link_csv", "link_parquet"):
+            if value.get(key):
+                check_dataset_link(value[key])
+        return value
 
 
 class GenerateMetaResponse(BaseModel):

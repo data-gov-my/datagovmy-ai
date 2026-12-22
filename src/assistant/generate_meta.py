@@ -12,6 +12,7 @@ from typing_extensions import List
 from models import get_generate_meta_llm, get_vectorstore
 from prompts import GENERATE_META_PROMPT, GENERATE_META_USER_PROMPT
 from schema import State, OutputState, DatasetMetadata
+from utils.dataset_links import fetch_dataset
 
 logger = logging.getLogger(__name__)
 
@@ -41,12 +42,15 @@ async def search_similar_datasets(query: str) -> List[Document]:
 
 def read_sample_rows(input_data: dict) -> str:
     """Sample rows from the dataset file, if a link is provided"""
-    if input_data.get("link_csv"):
-        df = pd.read_csv(input_data["link_csv"])
-    elif input_data.get("link_parquet"):
-        df = pd.read_parquet(input_data["link_parquet"])
+    if link := input_data.get("link_csv"):
+        read = pd.read_csv
+    elif link := input_data.get("link_parquet"):
+        read = pd.read_parquet
     else:
         return ""
+    if (content := fetch_dataset(link)) is None:
+        return ""
+    df = read(content)
     return df.sample(min(SAMPLE_ROWS, len(df))).to_markdown()
 
 
