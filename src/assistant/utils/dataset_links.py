@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 import httpx
 
 ALLOWED_HOSTS = {"storage.data.gov.my", "storage.dosm.gov.my"}
-MAX_BYTES = 50 * 1024 * 1024
+MAX_BYTES = 10 * 1024 * 1024
 TIMEOUT_SECONDS = 20
 
 

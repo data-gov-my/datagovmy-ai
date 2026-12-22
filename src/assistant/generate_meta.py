@@ -1,8 +1,10 @@
 import asyncio
 import json
 import logging
+from io import BytesIO
 
 import pandas as pd
+import pyarrow.parquet as pq
 from langchain_core.documents import Document
 from langchain_core.prompts.chat import ChatPromptTemplate
 from langgraph.graph import START, StateGraph
@@ -18,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 SIMILAR_DATASETS_K = 4
 SAMPLE_ROWS = 10
+MAX_ROWS_READ = 1000
 
 
 def format_dc_meta(doc: Document) -> str:
@@ -40,12 +43,22 @@ async def search_similar_datasets(query: str) -> List[Document]:
     ]
 
 
+def read_csv_head(content: BytesIO) -> pd.DataFrame:
+    return pd.read_csv(content, nrows=MAX_ROWS_READ)
+
+
+def read_parquet_head(content: BytesIO) -> pd.DataFrame:
+    batches = pq.ParquetFile(content).iter_batches(batch_size=MAX_ROWS_READ)
+    batch = next(batches, None)
+    return pd.DataFrame() if batch is None else batch.to_pandas()
+
+
 def read_sample_rows(input_data: dict) -> str:
     """Sample rows from the dataset file, if a link is provided"""
     if link := input_data.get("link_csv"):
-        read = pd.read_csv
+        read = read_csv_head
     elif link := input_data.get("link_parquet"):
-        read = pd.read_parquet
+        read = read_parquet_head
     else:
         return ""
     if (content := fetch_dataset(link)) is None:

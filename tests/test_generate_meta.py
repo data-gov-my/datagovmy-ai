@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 import generate_meta
-from schema import GenerateMetaRequest
+from schema import MAX_FIELD_CHARS, GenerateMetaRequest
 from utils import dataset_links
 from utils.dataset_links import fetch_dataset
 
@@ -81,3 +81,28 @@ def test_sample_rows(kind, monkeypatch):
     buffer.seek(0)
     monkeypatch.setattr(generate_meta, "fetch_dataset", lambda _: buffer)
     assert "Perlis" in generate_meta.read_sample_rows({f"link_{kind}": LINK})
+
+
+@pytest.mark.parametrize("key, limit", MAX_FIELD_CHARS.items())
+def test_long_fields_are_rejected(key, limit):
+    GenerateMetaRequest(input_data={key: "a" * limit})
+    with pytest.raises(ValidationError):
+        GenerateMetaRequest(input_data={key: "a" * (limit + 1)})
+    with pytest.raises(ValidationError):
+        GenerateMetaRequest(input_data={key: ["a" * limit]})
+
+
+@pytest.mark.parametrize("kind", ["csv", "parquet"])
+def test_only_first_rows_are_read(kind):
+    buffer = io.BytesIO()
+    getattr(pd.DataFrame({"n": range(5000)}), f"to_{kind}")(buffer, index=False)
+    buffer.seek(0)
+    df = getattr(generate_meta, f"read_{kind}_head")(buffer)
+    assert len(df) == generate_meta.MAX_ROWS_READ
+
+
+def test_empty_parquet():
+    buffer = io.BytesIO()
+    pd.DataFrame({"n": []}).to_parquet(buffer)
+    buffer.seek(0)
+    assert generate_meta.read_parquet_head(buffer).empty

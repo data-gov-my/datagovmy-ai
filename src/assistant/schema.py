@@ -114,6 +114,16 @@ class OutputState(TypedDict):
     answer: DatasetMetadata
 
 
+# Characters allowed in each field that goes into the prompt
+MAX_FIELD_CHARS = {
+    "title_en": 500,
+    "description_en": 5000,
+    "frequency": 500,
+    "geography": 2000,
+    "demography": 2000,
+}
+
+
 class GenerateMetaRequest(BaseModel):
     input_data: dict
 
@@ -123,6 +133,14 @@ class GenerateMetaRequest(BaseModel):
         for key in ("link_csv", "link_parquet"):
             if value.get(key):
                 check_dataset_link(value[key])
+        return value
+
+    @field_validator("input_data")
+    @classmethod
+    def check_lengths(cls, value: dict) -> dict:
+        for key, limit in MAX_FIELD_CHARS.items():
+            if len(str(value.get(key, ""))) > limit:
+                raise ValueError(f"{key} is over {limit} characters")
         return value
 
 
