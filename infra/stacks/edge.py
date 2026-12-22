@@ -27,7 +27,7 @@ class EdgeStack(Stack):
       starting point), plus a rule that sends requests carrying TEST_HEADER
       to Malaysia whatever the weight
     - a staging listener on 8443
-    - the WAF (all rules counting until `wafMode` is BLOCK)
+    - the WAF (see waf.py for which rules block)
 
     The listeners' default actions are untouched: deleting this stack puts
     the ALB back exactly as it was.
